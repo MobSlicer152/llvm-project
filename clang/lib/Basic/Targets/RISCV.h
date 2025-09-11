@@ -13,6 +13,7 @@
 #ifndef LLVM_CLANG_LIB_BASIC_TARGETS_RISCV_H
 #define LLVM_CLANG_LIB_BASIC_TARGETS_RISCV_H
 
+#include "OSTargets.h"
 #include "clang/Basic/TargetInfo.h"
 #include "clang/Basic/TargetOptions.h"
 #include "llvm/Support/Compiler.h"
@@ -228,6 +229,33 @@ public:
     if (ISAInfo->hasExtension("a"))
       MaxAtomicInlineWidth = 64;
   }
+};
+class LLVM_LIBRARY_VISIBILITY WindowsRISCV64TargetInfo : public WindowsTargetInfo<RISCV64TargetInfo> {
+  public:
+    WindowsRISCV64TargetInfo(const llvm::Triple &Triple, const TargetOptions &Opts);
+
+    void setDataLayout();
+
+    void getTargetDefines(const LangOptions &Opts, MacroBuilder &Builder) const override;
+
+    BuiltinVaListKind getBuiltinVaListKind() const override;
+
+    CallingConvCheckResult checkCallingConvention(CallingConv CC) const override;
+};
+// Windows ARM, MS (C++) ABI
+class LLVM_LIBRARY_VISIBILITY MicrosoftRISCV64TargetInfo
+    : public WindowsRISCV64TargetInfo {
+public:
+  MicrosoftRISCV64TargetInfo(const llvm::Triple &Triple,
+                           const TargetOptions &Opts);
+
+  void getTargetDefines(const LangOptions &Opts,
+                        MacroBuilder &Builder) const override;
+  TargetInfo::CallingConvKind
+  getCallingConvKind(bool ClangABICompat4) const override;
+
+  unsigned getMinGlobalAlign(uint64_t TypeSize,
+                             bool HasNonWeakDef) const override;
 };
 } // namespace targets
 } // namespace clang

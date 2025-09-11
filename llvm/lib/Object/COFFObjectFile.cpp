@@ -14,6 +14,7 @@
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ADT/StringSwitch.h"
 #include "llvm/ADT/iterator_range.h"
+#include "llvm/BinaryFormat/COFF.h"
 #include "llvm/Object/Binary.h"
 #include "llvm/Object/COFF.h"
 #include "llvm/Object/Error.h"
@@ -1134,6 +1135,8 @@ StringRef COFFObjectFile::getFileFormatName() const {
     return "COFF-ARM64X";
   case COFF::IMAGE_FILE_MACHINE_R4000:
     return "COFF-MIPS";
+  case COFF::IMAGE_FILE_MACHINE_RISCV64:
+    return "COFF-RISCV64";
   default:
     return "COFF-<unknown arch>";
   }
@@ -1484,6 +1487,12 @@ StringRef COFFObjectFile::getRelocationTypeName(uint16_t Type) const {
       LLVM_COFF_SWITCH_RELOC_TYPE_NAME(IMAGE_REL_MIPS_JMPADDR16);
       LLVM_COFF_SWITCH_RELOC_TYPE_NAME(IMAGE_REL_MIPS_REFWORDNB);
       LLVM_COFF_SWITCH_RELOC_TYPE_NAME(IMAGE_REL_MIPS_PAIR);
+  case Triple::riscv64:
+    switch (Type) {
+      LLVM_COFF_SWITCH_RELOC_TYPE_NAME(IMAGE_REL_BASED_RISCV_HI20);
+      LLVM_COFF_SWITCH_RELOC_TYPE_NAME(IMAGE_REL_BASED_RISCV_LO12I);
+      LLVM_COFF_SWITCH_RELOC_TYPE_NAME(IMAGE_REL_BASED_RISCV_LO12S);
+    }
     default:
       return "Unknown";
     }
