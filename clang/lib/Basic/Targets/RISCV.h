@@ -236,8 +236,6 @@ class LLVM_LIBRARY_VISIBILITY WindowsRISCV64TargetInfo : public WindowsTargetInf
 
     void setDataLayout();
 
-    void getTargetDefines(const LangOptions &Opts, MacroBuilder &Builder) const override;
-
     BuiltinVaListKind getBuiltinVaListKind() const override;
 
     CallingConvCheckResult checkCallingConvention(CallingConv CC) const override;

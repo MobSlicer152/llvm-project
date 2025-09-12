@@ -12,10 +12,12 @@
 
 #include "RISCVMCTargetDesc.h"
 #include "RISCVELFStreamer.h"
+#include "RISCVWinCOFFStreamer.h"
 #include "RISCVInstPrinter.h"
 #include "RISCVMCAsmInfo.h"
 #include "RISCVMCObjectFileInfo.h"
 #include "RISCVTargetStreamer.h"
+#include "RISCVWinCOFFStreamer.h"
 #include "TargetInfo/RISCVTargetInfo.h"
 #include "llvm/MC/MCAsmBackend.h"
 #include "llvm/MC/MCAsmInfo.h"
@@ -113,6 +115,8 @@ createRISCVObjectTargetStreamer(MCStreamer &S, const MCSubtargetInfo &STI) {
   const Triple &TT = STI.getTargetTriple();
   if (TT.isOSBinFormatELF())
     return new RISCVTargetELFStreamer(S, STI);
+  //else if (TT.isOSBinFormatCOFF())
+//    return new RISCV;
   return nullptr;
 }
 
@@ -397,4 +401,7 @@ LLVMInitializeRISCVTargetMC() {
     TargetRegistry::RegisterNullTargetStreamer(*T,
                                                createRISCVNullTargetStreamer);
   }
+
+  // 64 le only
+  TargetRegistry::RegisterCOFFStreamer(getTheRISCV64Target(), createRISCVWinCOFFStreamer);
 }

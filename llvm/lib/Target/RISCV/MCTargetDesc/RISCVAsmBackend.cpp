@@ -8,7 +8,9 @@
 
 #include "RISCVAsmBackend.h"
 #include "RISCVFixupKinds.h"
+#include "RISCVMCTargetDesc.h"
 #include "llvm/ADT/APInt.h"
+#include "llvm/BinaryFormat/COFF.h"
 #include "llvm/MC/MCAsmInfo.h"
 #include "llvm/MC/MCAssembler.h"
 #include "llvm/MC/MCContext.h"
@@ -62,6 +64,7 @@ std::optional<MCFixupKind> RISCVAsmBackend::getFixupKind(StringRef Name) const {
                .Default(-1u);
     if (Type != -1u)
       return static_cast<MCFixupKind>(FirstLiteralRelocationKind + Type);
+  } else if (STI.getTargetTriple().isOSBinFormatCOFF()) {
   }
   return std::nullopt;
 }
@@ -569,14 +572,14 @@ static uint64_t adjustFixupValue(const MCFixup &Fixup, uint64_t Value,
     if (!isInt<12>(Value))
       Ctx.reportError(Fixup.getLoc(), "fixup value out of range");
     // Need to produce offset[11|4|9:8|10|6|7|3:1|5] from the 11-bit Value.
-    unsigned Bit11  = (Value >> 11) & 0x1;
-    unsigned Bit4   = (Value >> 4) & 0x1;
+    unsigned Bit11 = (Value >> 11) & 0x1;
+    unsigned Bit4 = (Value >> 4) & 0x1;
     unsigned Bit9_8 = (Value >> 8) & 0x3;
-    unsigned Bit10  = (Value >> 10) & 0x1;
-    unsigned Bit6   = (Value >> 6) & 0x1;
-    unsigned Bit7   = (Value >> 7) & 0x1;
+    unsigned Bit10 = (Value >> 10) & 0x1;
+    unsigned Bit6 = (Value >> 6) & 0x1;
+    unsigned Bit7 = (Value >> 7) & 0x1;
     unsigned Bit3_1 = (Value >> 1) & 0x7;
-    unsigned Bit5   = (Value >> 5) & 0x1;
+    unsigned Bit5 = (Value >> 5) & 0x1;
     Value = (Bit11 << 10) | (Bit4 << 9) | (Bit9_8 << 7) | (Bit10 << 6) |
             (Bit6 << 5) | (Bit7 << 4) | (Bit3_1 << 1) | Bit5;
     return Value;
@@ -585,9 +588,9 @@ static uint64_t adjustFixupValue(const MCFixup &Fixup, uint64_t Value,
     if (!isInt<9>(Value))
       Ctx.reportError(Fixup.getLoc(), "fixup value out of range");
     // Need to produce offset[8|4:3], [reg 3 bit], offset[7:6|2:1|5]
-    unsigned Bit8   = (Value >> 8) & 0x1;
+    unsigned Bit8 = (Value >> 8) & 0x1;
     unsigned Bit7_6 = (Value >> 6) & 0x3;
-    unsigned Bit5   = (Value >> 5) & 0x1;
+    unsigned Bit5 = (Value >> 5) & 0x1;
     unsigned Bit4_3 = (Value >> 3) & 0x3;
     unsigned Bit2_1 = (Value >> 1) & 0x3;
     Value = (Bit8 << 12) | (Bit4_3 << 10) | (Bit7_6 << 5) | (Bit2_1 << 3) |
@@ -837,29 +840,55 @@ bool RISCVAsmBackend::addReloc(const MCFragment &F, const MCFixup &Fixup,
     assert(Target.getSpecifier() == 0 &&
            "relocatable SymA-SymB cannot have relocation specifier");
     unsigned TA = 0, TB = 0;
-    switch (Fixup.getKind()) {
-    case llvm::FK_Data_1:
-      TA = ELF::R_RISCV_ADD8;
-      TB = ELF::R_RISCV_SUB8;
-      break;
-    case llvm::FK_Data_2:
-      TA = ELF::R_RISCV_ADD16;
-      TB = ELF::R_RISCV_SUB16;
-      break;
-    case llvm::FK_Data_4:
-      TA = ELF::R_RISCV_ADD32;
-      TB = ELF::R_RISCV_SUB32;
-      break;
-    case llvm::FK_Data_8:
-      TA = ELF::R_RISCV_ADD64;
-      TB = ELF::R_RISCV_SUB64;
-      break;
-    case llvm::FK_Data_leb128:
-      TA = ELF::R_RISCV_SET_ULEB128;
-      TB = ELF::R_RISCV_SUB_ULEB128;
-      break;
-    default:
-      llvm_unreachable("unsupported fixup size");
+
+    bool isCOFF = STI.getTargetTriple().isOSBinFormatCOFF();
+
+    if (isCOFF) {
+      switch (Fixup.getKind()) {
+      case llvm::FK_Data_1:
+        TA = COFF::IMAGE_REL_RISCV_ADD8;
+        TB = COFF::IMAGE_REL_RISCV_SUB8;
+        break;
+      case llvm::FK_Data_2:
+        TA = COFF::IMAGE_REL_RISCV_ADD16;
+        TB = COFF::IMAGE_REL_RISCV_SUB16;
+        break;
+      case llvm::FK_Data_4:
+        TA = COFF::IMAGE_REL_RISCV_ADD32;
+        TB = COFF::IMAGE_REL_RISCV_SUB32;
+        break;
+      case llvm::FK_Data_8:
+        TA = COFF::IMAGE_REL_RISCV_ADD64;
+        TB = COFF::IMAGE_REL_RISCV_SUB64;
+        break;
+      default:
+        llvm_unreachable("unsupported fixup size");
+      }
+    } else {
+      switch (Fixup.getKind()) {
+      case llvm::FK_Data_1:
+        TA = ELF::R_RISCV_ADD8;
+        TB = ELF::R_RISCV_SUB8;
+        break;
+      case llvm::FK_Data_2:
+        TA = ELF::R_RISCV_ADD16;
+        TB = ELF::R_RISCV_SUB16;
+        break;
+      case llvm::FK_Data_4:
+        TA = ELF::R_RISCV_ADD32;
+        TB = ELF::R_RISCV_SUB32;
+        break;
+      case llvm::FK_Data_8:
+        TA = ELF::R_RISCV_ADD64;
+        TB = ELF::R_RISCV_SUB64;
+        break;
+      case llvm::FK_Data_leb128:
+        TA = ELF::R_RISCV_SET_ULEB128;
+        TB = ELF::R_RISCV_SUB_ULEB128;
+        break;
+      default:
+        llvm_unreachable("unsupported fixup size");
+      }
     }
     MCValue A = MCValue::get(Target.getAddSym(), nullptr, Target.getConstant());
     MCValue B = MCValue::get(Target.getSubSym());
@@ -951,6 +980,9 @@ void RISCVAsmBackend::applyFixup(const MCFragment &F, const MCFixup &Fixup,
 
 std::unique_ptr<MCObjectTargetWriter>
 RISCVAsmBackend::createObjectTargetWriter() const {
+  const Triple &TT = STI.getTargetTriple();
+  if (TT.isOSBinFormatCOFF())
+    return createRISCVWinCOFFObjectWriter(TT);
   return createRISCVELFObjectWriter(OSABI, Is64Bit);
 }
 
